@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /products/{id} {
+      allow read: if true;
+      // Only `stock` may change, and only downwards, never below 0.
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
+                    && request.resource.data.stock is int
+                    && request.resource.data.stock >= 0
+                    && request.resource.data.stock <= resource.data.stock;
+      allow create, delete: if false;
+    }
+
+    match /orders/{id} {
+      // addDoc doesn't need read permission, so orders stay unreadable.
+      allow create: if request.resource.data.keys().hasOnly(['buyer', 'items', 'total'])
+                    && request.resource.data.buyer.keys().hasOnly(['name', 'email', 'phone'])
+                    && request.resource.data.buyer.name is string
+                    && request.resource.data.buyer.email is string
+                    && request.resource.data.buyer.phone is string
+                    && request.resource.data.items is list
+                    && request.resource.data.total is number;
+      allow read, update, delete: if false;
+    }
+  }
+}
